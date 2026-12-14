@@ -1,9 +1,30 @@
-node_modules
-.medusa
-dist
+# Dependencies
+node_modules/
+
+# Build outputs & caches
+.medusa/
+dist/
+build/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Environment variables
 .env
 .env.*
 !.env.template
-*.log
-.git
 
+# Git & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temp
+*.log
+logs/
+npm-debug.log*
+*.tmp
+*.bak

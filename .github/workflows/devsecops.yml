@@ -1,0 +1,94 @@
+name: DevSecOps CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  sast-and-build:
+    name: SAST (Semgrep) & Docker Build/Push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep SAST scan
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/default
+
+      - name: Set lowercase GHCR image prefix
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_PREFIX=ghcr.io/${REPO_LOWER}" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Medusa Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-backend:latest
+            ${{ env.IMAGE_PREFIX }}-backend:${{ github.sha }}
+
+      - name: Build and push Storefront Next.js image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./storefront
+          file: ./storefront/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_MEDUSA_BACKEND_URL=${{ vars.NEXT_PUBLIC_MEDUSA_BACKEND_URL || 'http://localhost:9000' }}
+            NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || 'pk_replace_after_medusa_setup' }}
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || 'pk_test_replace_with_your_stripe_publishable_key' }}
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-storefront:latest
+            ${{ env.IMAGE_PREFIX }}-storefront:${{ github.sha }}
+
+  deploy-k8s:
+    name: Deploy to k3s Cluster
+    needs: sast-and-build
+    runs-on: self-hosted
+    steps:
+      - name: Checkout Kubernetes manifests
+        uses: actions/checkout@v4
+
+      - name: Apply Kubernetes manifests
+        run: kubectl apply -f k8s/
+
+      - name: Restart application deployments
+        run: kubectl rollout restart deployment/medusa-backend deployment/storefront
+
+  dast-scan:
+    name: DAST Scan (OWASP ZAP)
+    needs: deploy-k8s
+    runs-on: self-hosted
+    steps:
+      - name: Wait for deployments to be ready
+        run: |
+          kubectl rollout status deployment/medusa-backend --timeout=180s
+          kubectl rollout status deployment/storefront --timeout=180s
+
+      - name: Run OWASP ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: "http://localhost:30080"
+          fail_action: false
+

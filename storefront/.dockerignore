@@ -1,9 +1,32 @@
-node_modules
-.next
-out
+# Dependencies
+node_modules/
+
+# Build outputs & caches
+.next/
+out/
+dist/
+build/
+.turbo/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Environment variables
 .env
 .env.*
 !.env.template
-*.log
-.git
 
+# Git & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temp
+*.log
+logs/
+npm-debug.log*
+*.tmp
+*.bak

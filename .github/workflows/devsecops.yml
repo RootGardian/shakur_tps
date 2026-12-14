@@ -73,9 +73,6 @@ jobs:
       - name: Apply Kubernetes manifests
         run: kubectl apply -f k8s/
 
-      - name: Restart application deployments
-        run: kubectl rollout restart deployment/medusa-backend deployment/storefront
-
   dast-scan:
     name: DAST Scan (OWASP ZAP)
     needs: deploy-k8s

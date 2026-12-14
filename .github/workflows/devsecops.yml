@@ -107,6 +107,7 @@ jobs:
         with:
           target: "http://192.168.230.140:30080"
           fail_action: false
+          allow_issue_writing: false
 
       - name: Clean up Docker images (free disk)
         if: always()

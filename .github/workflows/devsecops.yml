@@ -86,6 +86,25 @@ jobs:
           kubectl rollout status deployment/medusa-backend --timeout=180s
           kubectl rollout status deployment/storefront --timeout=180s
 
+      - name: Pre-pull ZAP image and wait for storefront to be reachable
+        run: |
+          # Absorb the ZAP image pull disk impact BEFORE the scan
+          docker pull ghcr.io/zaproxy/zaproxy:stable -q || true
+          # Wait for the storefront to actually be reachable (survive transient evictions)
+          for i in $(seq 1 60); do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" http://192.168.230.140:30080 2>/dev/null || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Storefront reachable (200)"
+              exit 0
+            fi
+            echo "Waiting for storefront (attempt $i, http=$code)..."
+            sleep 5
+          done
+          echo "Storefront never became reachable"
+          kubectl get pods -o wide
+          kubectl get endpoints storefront
+          exit 1
+
       - name: Run OWASP ZAP Baseline Scan
         uses: zaproxy/action-baseline@v0.12.0
         with:

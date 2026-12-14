@@ -43,6 +43,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
+          command: ["sh", "-c", "docker-entrypoint.sh postgres"]
           securityContext:
             runAsUser: 70
             runAsGroup: 70

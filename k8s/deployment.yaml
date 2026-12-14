@@ -18,7 +18,7 @@ spec:
       containers:
         - name: medusa-backend
           image: ghcr.io/rootgardian/shakur_tps-backend:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9000
               name: http
@@ -68,7 +68,7 @@ spec:
       containers:
         - name: storefront
           image: ghcr.io/rootgardian/shakur_tps-storefront:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
               name: http
